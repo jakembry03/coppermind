@@ -118,6 +118,7 @@ def test_registry_keys_match_tool_names(notes_root):
         "copy_folders",
         "move_folder",
         "save_memory",
+        "get_thoughts",
     }
     for name, tool in registry.items():
         assert tool.schema()["function"]["name"] == name

@@ -1,19 +1,15 @@
+from prompt_toolkit import PromptSession
+from prompt_toolkit.formatted_text import HTML
 from rich import box
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-
-from prompt_toolkit import PromptSession
-from prompt_toolkit.formatted_text import HTML
-
-
 from coppermind.agent import Agent, AgentError
 from coppermind.config import load_settings
-from coppermind.tools import build_registry
 from coppermind.llm import LLMError
-
+from coppermind.tools import build_registry
 
 COPPER = "#b87333"
 

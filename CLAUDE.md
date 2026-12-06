@@ -74,7 +74,7 @@ Request flow: `cli.py` → `Agent.send()` (`agent.py`) → `llm.chat()` (`llm.py
 
 ### Known in-progress state (as of 2026-11-23)
 
-- `tools/website.py` (`get_thoughts`) is unfinished and deliberately left for after the cleanup. It imports `requests`, which is not a declared dependency (the project uses `httpx`), and it isn't registered in `build_registry`. It also builds a `//thoughts/` URL, returns parsed JSON instead of `str`, and its schema lacks the `tag` parameter.
+- `tools/website.py` (`get_thoughts`, group `"website"`) fetches every thought from `https://krushcomics.com/api/v1/thoughts/` with `httpx` and returns the raw JSON text. It is registered and active. The trailing slash matters: without it the server answers with a 301, and `httpx` doesn't follow redirects by default. It doesn't yet take the `tag` filter that the API supports.
 - Two tests list the expected tool names by hand (`tests/test_cli.py::test_main_gives_the_agent_every_tool`, `tests/test_tools.py::test_registry_keys_match_tool_names`). Update both whenever you add or rename a tool.
 - The folder-copy tool is registered as `copy_folders` (plural), while its function is `copy_folder`.
 - `prompts/system.md` lists Copper's tools in prose. Keep it in sync when tools change.

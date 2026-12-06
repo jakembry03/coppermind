@@ -4,8 +4,8 @@ import httpx
 import pytest
 
 from coppermind import llm
-from coppermind.llm import ChatReply
 from coppermind.config import Settings
+from coppermind.llm import ChatReply
 
 TEST_SETTINGS = Settings(
     base_url="http://localhost:11434/v1", 

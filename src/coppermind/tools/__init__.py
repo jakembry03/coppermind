@@ -4,6 +4,7 @@ from typing import Any
 from coppermind.tools.base import Tool, ToolError
 from coppermind.tools.core import core_tools
 from coppermind.tools.files import file_tools
+from coppermind.tools.website import website_tools
 
 __all__ = ["Tool", "ToolError", "build_registry", "tool_schemas"]
 
@@ -12,6 +13,7 @@ def build_registry(notes_root: Path) -> dict[str, Tool]:
     tools = [
         *core_tools(),
         *file_tools(notes_root),
+        *website_tools(),
     ]
     registry: dict[str, Tool] = {}
     for tool in tools:

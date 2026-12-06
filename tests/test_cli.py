@@ -79,6 +79,7 @@ def test_main_gives_the_agent_every_tool(monkeypatch):
         "copy_folders",
         "move_folder",
         "save_memory",
+        "get_thoughts",
     }
 
 

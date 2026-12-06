@@ -38,7 +38,7 @@ class Agent:
     def __init__(self, registry: dict[str, Tool], settings: Settings | None = None, system_prompt: str | None = None):
         self.settings = settings
         self.registry = registry
-        self.active_groups: set[str] = {"core", "files"}
+        self.active_groups: set[str] = {"core", "files", "website"}
         self.schemas = tool_schemas(registry, self.active_groups)
         # A fixed prompt (used by tests) is kept as-is. Otherwise the prompt is rebuilt
         # before every message, so facts saved with save_memory show up straight away.
