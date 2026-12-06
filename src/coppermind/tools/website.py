@@ -23,7 +23,7 @@ def get_projects() -> str:
     """Fetch every project from the website and return the raw JSON text."""
     try:
         resp = httpx.get(
-            f"{BASE_URL}/projects",
+            f"{BASE_URL}/projects/",
             headers={"Accept": "application/json"},
             timeout=10,
         )
