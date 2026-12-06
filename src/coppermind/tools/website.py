@@ -19,6 +19,21 @@ def get_thoughts() -> str:
 
     return resp.text
 
+def get_projects() -> str:
+    """Fetch every project from the website and return the raw JSON text."""
+    try:
+        resp = httpx.get(
+            f"{BASE_URL}/projects",
+            headers={"Accept": "application/json"},
+            timeout=10,
+        )
+
+        resp.raise_for_status()
+    except httpx.HTTPError as e:
+        raise ToolError(f"Couldn't fetch projects: {e}") from e
+
+    return resp.text
+
 def website_tools() -> list[Tool]:
     """The website group."""
     return [
@@ -34,6 +49,21 @@ def website_tools() -> list[Tool]:
                 "required": []
             },
             function=get_thoughts,
+            group="website",
+        ),
+        Tool(
+            name="get_projects",
+            description=(
+                "Perform a GET request to Jake's website, krushcomics.com, and retrieve a list " \
+                "of all projects posted there. Projects include programming projects and " \
+                "homelab related projects."
+            ),
+            parameters={
+                "type": "object",
+                "properties": {},
+                "required": []
+            },
+            function=get_projects,
             group="website",
         )
     ]
