@@ -1,6 +1,6 @@
 import pytest
 
-from coppermind import cli
+from coppermind import cli, ui
 from coppermind.agent import AgentError
 from coppermind.llm import LLMError
 
@@ -25,16 +25,19 @@ class FakeAgent:
 
 
 def feed_input(monkeypatch, lines):
-    """Make input() return each line in turn, then act like Ctrl-D / Ctrl-Z (EOF)."""
+    """Make ui.read_input() return each line in turn, then act like Ctrl-D (EOF).
+
+    The real read_input trims whitespace, so the fake does too.
+    """
     remaining = iter(lines)
 
-    def fake_input(prompt=""):
+    def fake_read_input():
         try:
-            return next(remaining)
+            return next(remaining).strip()
         except StopIteration:
             raise EOFError from None
 
-    monkeypatch.setattr("builtins.input", fake_input)
+    monkeypatch.setattr(ui, "read_input", fake_read_input)
 
 
 def use_fake_agent(monkeypatch, fake):
