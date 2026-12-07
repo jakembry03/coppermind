@@ -19,15 +19,21 @@ def get_thoughts() -> str:
 
     return resp.text
 
-def get_projects() -> str:
+def get_projects(id: int | None = None) -> str:
     """Fetch every project from the website and return the raw JSON text."""
     try:
-        resp = httpx.get(
-            f"{BASE_URL}/projects/",
-            headers={"Accept": "application/json"},
-            timeout=10,
-        )
-
+        if id is not None and isinstance(id, int):
+            resp = httpx.get(
+                f"{BASE_URL}/projects/{id}/",
+                headers = {"Accept": "application/json"},
+                timeout=10,
+            )
+        else:
+            resp = httpx.get(
+                f"{BASE_URL}/projects/",
+                headers={"Accept": "application/json"},
+                timeout=10,
+            )
         resp.raise_for_status()
     except httpx.HTTPError as e:
         raise ToolError(f"Couldn't fetch projects: {e}") from e
@@ -60,7 +66,12 @@ def website_tools() -> list[Tool]:
             ),
             parameters={
                 "type": "object",
-                "properties": {},
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "An integer id that can be passed to retrieve a specific project."
+                    }
+                },
                 "required": []
             },
             function=get_projects,
