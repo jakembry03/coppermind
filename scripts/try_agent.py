@@ -8,7 +8,7 @@ from coppermind.config import load_settings
 from coppermind.llm import LLMError
 from coppermind.tools import build_registry
 
-question = sys.argv[1] if len(sys.argv) > 1 else "Whats' in my grocrey list?"
+question = sys.argv[1] if len(sys.argv) > 1 else "How many posts are there on krushcomics?"
 
 settings = load_settings()
 registry = build_registry(settings.notes_dir)
