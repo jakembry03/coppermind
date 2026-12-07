@@ -9,13 +9,13 @@ import argparse
 import sys
 from importlib.metadata import version
 
+from coppermind import ui
 from coppermind.agent import Agent, AgentError
 from coppermind.config import load_settings
 from coppermind.llm import LLMError
 from coppermind.tools import build_registry
 
 GREETING = "Hi, my name is Copper. How can I help you?"
-INPUT_PROMPT = "> "
 QUIT_COMMANDS = {"/quit", "/exit"}
 
 EXIT_OK = 0
@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("the prompt can't be empty")
         return one_shot(agent, text)
 
-    print(GREETING)
+    ui.show_header(version("coppermind"), settings.model, GREETING)
     return repl(agent)
 
 
@@ -80,30 +80,30 @@ def repl(agent: Agent) -> int:
     """Read-eval-print loop: read a line, send it to Copper, print the reply."""
     while True:
         try:
-            text = input(INPUT_PROMPT).strip()
+            text = ui.read_input()
         except (EOFError, KeyboardInterrupt):
-            print()
-            return 0
+            return EXIT_OK
 
         if not text:
             continue
         if text in QUIT_COMMANDS:
-            return 0
+            return EXIT_OK
         if text == "/clear":
             agent.clear()
-            print("(conversation cleared)")
+            ui.show_info("(conversation cleared)")
             continue
         if text.startswith("/"):
-            print(f"Unknown command: {text}. Try /clear or /quit.")
+            ui.show_info(f"Unknown command: {text}. Try /clear or /quit.")
             continue
 
         try:
-            reply = agent.send(text)
+            with ui.thinking():
+                reply = agent.send(text)
         except (LLMError, AgentError) as error:
-            print(f"Error: {error}", file=sys.stderr)
+            ui.show_error(str(error))
             continue
         except KeyboardInterrupt:
-            print("\n(interrupted)")
+            ui.show_info("(interrupted)")
             continue
 
-        print(reply)
+        ui.show_reply(reply)

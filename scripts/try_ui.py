@@ -18,7 +18,15 @@ settings = load_settings()
 agent = Agent(build_registry(settings.notes_dir), settings=settings)
 
 # Header: printed once, then everything scrolls below it
-art = Text("▄█▀▀█▄\n▀ ▀ ▀", style=COPPER)
+PATINA = "#4a9e8e"
+art = Text(style=COPPER)
+art.append(" ▄▄▀▀▀▀▀▀▄▄\n")
+art.append("█▄        ▄█\n")
+art.append("█ ▀▀▀▀▀▀▀▀ █\n")
+art.append("█  ")
+art.append("◆ ◆ ◆ ◆", style=PATINA)
+art.append(" █\n")
+art.append(" ▀▀▄▄▄▄▄▄▀▀")
 info = Text()
 info.append("Copper\n", style=f"bold {COPPER}")
 info.append("v0.1.0", style="dim")
