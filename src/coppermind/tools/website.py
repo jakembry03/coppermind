@@ -4,9 +4,13 @@ from coppermind.tools.base import Tool, ToolError
 
 BASE_URL = "https://krushcomics.com/api/v1"
 
-def get_thoughts() -> str:
+def get_thoughts(kind: str, id: int | None = None) -> str:
     """Fetch every thought from the website and return the raw JSON text."""
     try:
+        if kind in ["posts", "reviews"] and isinstance(id, int):
+            resp = httpx.get(
+                f"{BASE_URL}/thoughts/{kind}/{id}"
+            )
         resp = httpx.get(
             f"{BASE_URL}/thoughts/",
             headers={"Accept": "application/json"},
