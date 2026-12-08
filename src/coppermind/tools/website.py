@@ -4,19 +4,29 @@ from coppermind.tools.base import Tool, ToolError
 
 BASE_URL = "https://krushcomics.com/api/v1"
 
-def get_thoughts(kind: str, id: int | None = None) -> str:
+def get_thoughts(kind: str | None = None, id: int | None = None) -> str:
     """Fetch every thought from the website and return the raw JSON text."""
     try:
         if kind in ["posts", "reviews"] and isinstance(id, int):
             resp = httpx.get(
-                f"{BASE_URL}/thoughts/{kind}/{id}"
+                f"{BASE_URL}/thoughts/{kind}/{id}",
+                headers={"Accept": "application/json"},
+                timeout=10,
             )
-        resp = httpx.get(
-            f"{BASE_URL}/thoughts/",
-            headers={"Accept": "application/json"},
-            timeout=10,
-        )
-
+        elif kind in ["posts", "reviews"] and id == None:
+            resp = httpx.get(
+                f"{BASE_URL}/thoughts/{kind}/",
+                headers={"Accept": "application/json"},
+                timeout=10
+            )
+        elif kind == None and id == None:
+            resp = httpx.get(
+                f"{BASE_URL}/thoughts/",
+                headers={"Accept": "application/json"},
+                timeout=10,
+            )
+        else:
+            raise ToolError("Invalid arguments.")
         resp.raise_for_status()
     except httpx.HTTPError as e:
         raise ToolError(f"Couldn't fetch thoughts: {e}") from e
