@@ -45,6 +45,7 @@ Tests never hit the network: they monkeypatch `llm.httpx.post`, `llm.chat`, or `
 Two paths are fixed constants in `config.py`, not settings:
 - `NOTES_DIR` is always `<repo>/sandbox/notes`. It is found from `config.py`'s own location (`parents[2]`), so it only points at the repo with an editable install.
 - `MEMORY_FILE` is `~/.copper/memory.md`, outside the repo so personal facts never get committed.
+- `TRANSCRIPTS_DIR` is `~/.copper/transcripts/`. It holds training-data logs (see `transcripts.py`).
 
 ## Architecture
 
@@ -53,6 +54,7 @@ Request flow: `cli.py` → `Agent.send()` (`agent.py`) → `llm.chat()` (`llm.py
 - **`llm.py`** is the only module that talks to the model server (via `httpx`). It returns the reply `message` dict unchanged so callers can append it straight onto the history. Every transport or parse failure becomes `LLMError`.
 - **`agent.py`** holds the tool loop. It sends the history plus tool schemas, and if the reply has `tool_calls` it runs each one, appends a `{"role": "tool", "tool_call_id": ..., "content": ...}` message, and loops again. It stops when the model replies with plain text, or raises `AgentError` after `MAX_ITERATIONS` (10). If anything fails partway through a turn, every message from that turn is rolled back so the history never holds a half-finished exchange.
 - **System prompt** is `prompts/system.md` (shipped in the package and read with `importlib.resources`) with `~/.copper/memory.md` appended under a "What you know about Jake" heading. `Agent.send()` rebuilds it before every message, so facts saved with `save_memory` are seen on the next message. Passing `system_prompt=` to `Agent` fixes the prompt instead, which tests rely on. `load_memory`/`save_memory` live in `tools/core.py`. They return `""` when no memory file exists yet, and create the file on the first save.
+- **`transcripts.py`** saves training data. After every turn that finishes, `Agent.send()` appends one line to `~/.copper/transcripts/YYYY-MM-DD.jsonl` with the full conversation so far (`messages`, `tools`, `conversation_id`, `turn`, `timestamp`, `model`). Failed turns are rolled back and never saved. A failed write only logs a warning. `clear()` starts a new `conversation_id`. Tests redirect `config.TRANSCRIPTS_DIR` to a temp folder through an autouse fixture in `tests/conftest.py`.
 - **`conversation.py`** (`Conversation`) is the older chat-only version without tools. The CLI no longer uses it, but it still has tests, and `agent.py` imports `load_system_prompt` from it.
 - **`cli.py`** is deliberately thin: it parses arguments, builds `Settings` and the registry, and runs the REPL or one-shot mode. No agent logic belongs here.
 - **`ui.py`** draws the interactive REPL with `rich` (header with the bracer logo, spinner, replies) and reads input with `prompt_toolkit`. It only displays things: `cli.repl()` still owns commands, quitting, and error handling. One-shot mode (`-p`) uses plain `print` so its output stays easy to pipe. CLI tests fake keyboard input by monkeypatching `ui.read_input`, not `builtins.input`.

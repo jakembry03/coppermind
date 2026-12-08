@@ -157,3 +157,79 @@ def test_the_model_hears_about_the_crash_and_the_turn_carries_on(monkeypatch):
     assert tool_message["role"] == "tool"
     assert tool_message["tool_call_id"] == "call_1"
     assert "failed unexpectedly" in tool_message["content"]
+
+
+def read_transcript(folder):
+    """Every line from every transcript file in the folder, as dicts."""
+    lines = []
+    for path in sorted(folder.glob("*.jsonl")):
+        lines += [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    return lines
+
+
+def test_each_finished_turn_is_saved_with_the_whole_conversation(monkeypatch, temp_transcripts):
+    replies = iter([
+        model_reply({"role": "assistant", "content": None, "tool_calls": [tool_call(text="hi")]}),
+        model_reply({"role": "assistant", "content": "done"}),
+        model_reply({"role": "assistant", "content": "second"}),
+    ])
+    monkeypatch.setattr(agent_module.llm, "chat", lambda *a, **k: next(replies))
+    agent = Agent(registry={"boom": make_tool(lambda text: text.upper())}, system_prompt="sys")
+
+    agent.send("first")
+    agent.send("again")
+
+    lines = read_transcript(temp_transcripts)
+    assert [line["turn"] for line in lines] == [1, 2]
+    assert lines[0]["conversation_id"] == lines[1]["conversation_id"]
+    assert [m["role"] for m in lines[0]["messages"]] == [
+        "system", "user", "assistant", "tool", "assistant",
+    ]
+    assert lines[1]["messages"] == agent.messages
+    assert lines[0]["tools"] == agent.schemas
+
+
+def test_clear_starts_a_new_conversation_id(monkeypatch, temp_transcripts):
+    monkeypatch.setattr(
+        agent_module.llm, "chat",
+        lambda *a, **k: model_reply({"role": "assistant", "content": "ok"}),
+    )
+    agent = Agent(registry={}, system_prompt="sys")
+
+    agent.send("one")
+    agent.clear()
+    agent.send("two")
+
+    first, second = read_transcript(temp_transcripts)
+    assert first["conversation_id"] != second["conversation_id"]
+    assert second["turn"] == 1
+
+
+def test_a_failed_turn_is_not_saved(monkeypatch, temp_transcripts):
+    def broken_chat(*args, **kwargs):
+        raise agent_module.llm.LLMError("server down")
+
+    monkeypatch.setattr(agent_module.llm, "chat", broken_chat)
+    agent = Agent(registry={}, system_prompt="sys")
+
+    with pytest.raises(agent_module.llm.LLMError):
+        agent.send("hello")
+
+    assert read_transcript(temp_transcripts) == []
+
+
+def test_a_transcript_write_failure_still_returns_the_reply(monkeypatch, caplog):
+    monkeypatch.setattr(
+        agent_module.llm, "chat",
+        lambda *a, **k: model_reply({"role": "assistant", "content": "ok"}),
+    )
+
+    def broken_write(**kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(agent_module.transcripts, "append_turn", broken_write)
+    agent = Agent(registry={}, system_prompt="sys")
+
+    with caplog.at_level(logging.WARNING):
+        assert agent.send("hello") == "ok"
+    assert "disk full" in caplog.text

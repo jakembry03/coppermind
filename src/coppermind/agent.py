@@ -9,8 +9,9 @@ sees what its tool returned on the next call.
 import inspect
 import json
 import logging
+import uuid
 
-from coppermind import llm
+from coppermind import llm, transcripts
 from coppermind.config import Settings
 from coppermind.conversation import load_system_prompt
 from coppermind.llm import Message
@@ -54,6 +55,9 @@ class Agent:
     def clear(self):
         """Forget the conversation, keeping only the system prompt"""
         self.messages = [{"role": "system", "content": self.current_system_prompt()}]
+        # A fresh id per conversation, so its lines in the transcript can be grouped.
+        self.conversation_id = uuid.uuid4().hex
+        self.turn = 0
 
     def send(self, message: str) -> str:
         # Re-read memory so anything saved earlier in the conversation is included.
@@ -69,6 +73,8 @@ class Agent:
 
                 calls = assistant_message.get("tool_calls")
                 if not calls:
+                    self.turn += 1
+                    self.save_transcript()
                     return assistant_message.get("content") or ""
 
                 for call in calls:
@@ -83,6 +89,23 @@ class Agent:
         except BaseException:
             del self.messages[start:]
             raise
+
+    def save_transcript(self):
+        """Write the finished turn to the training-data log.
+
+        A failed write only logs a warning: losing one line of training data
+        must never cost the user their reply.
+        """
+        try:
+            transcripts.append_turn(
+                conversation_id=self.conversation_id,
+                turn=self.turn,
+                model=self.settings.model if self.settings else None,
+                messages=self.messages,
+                tools=self.schemas,
+            )
+        except (OSError, TypeError, ValueError) as error:
+            logger.warning("Couldn't save the transcript: %s", error)
 
     def run_tool_call(self, call) -> str:
         name = call.get("function").get("name")

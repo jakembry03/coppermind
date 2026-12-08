@@ -28,6 +28,10 @@ MEMORY_FILE = Path.home() / ".copper" / "memory.md"
 # Token usage log: one JSON line per model call, kept across sessions.
 USAGE_FILE = Path.home() / ".copper" / "usage.jsonl"
 
+# Finished conversations, saved as JSONL (one file per day) to use later as training
+# data. They hold memory facts and file contents, so they live outside the repo too.
+TRANSCRIPTS_DIR = Path.home() / ".copper" / "transcripts"
+
 
 # frozen=True with a dataclass makes its instances immutable.
 # You cannot modify or delete the attributes once it is initialized.
