@@ -54,6 +54,8 @@ def get_projects(id: int | None = None) -> str:
 
     return resp.text
 
+
+
 def website_tools() -> list[Tool]:
     """The website group."""
     return [
@@ -65,7 +67,16 @@ def website_tools() -> list[Tool]:
             ),
             parameters={
                 "type": "object",
-                "properties": {},
+                "properties": {
+                    "kind": {
+                        "type": "string",
+                        "description": "The kind of thought to retrieve. Can be 'posts' or 'reviews'."
+                    },
+                    "id": {
+                        "type": "integer",
+                        "description": "An integer id that can be passed to retrieve a specific thought."
+                    }
+                },
                 "required": []
             },
             function=get_thoughts,
