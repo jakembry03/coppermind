@@ -13,6 +13,8 @@ Claude Code writes the code, including new features. (Until 2026-12-31 the owner
 - Implement what is asked, with tests, and run `pytest` and `ruff check .` before calling it done.
 - Afterwards, briefly explain how the change works and any design choice worth knowing.
 - Keep `README.md`, `prompts/system.md`, and this file in sync with the code as part of the same change.
+- Update `CHANGELOG.md` in the same change, without being asked. Add a line at the top of the matching section under `[Unreleased]` (`Added`, `Changed`, `Removed`, or `Fixed`), ending with the date as `(YYYY-MM-DD)`. Describe what is different for someone using or running Copper, not which functions changed. Skip changes nobody would notice, such as formatting, comments, or study notes.
+- Only cut a release when the owner asks. Then rename `[Unreleased]` to the new version and date, start a new empty `[Unreleased]`, update the links at the bottom, and set the same version in `pyproject.toml`. Reinstall with `pip install -e ".[dev]"` afterwards, or `copper --version` keeps showing the old one. Once the release is merged, tag the merge commit on `main` as `vX.Y.Z`; the changelog links depend on the tag.
 
 ## Commands
 
