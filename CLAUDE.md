@@ -39,7 +39,7 @@ Tests never hit the network: they monkeypatch `llm.httpx.post`, `llm.httpx.strea
 | Var | Default |
 |---|---|
 | `COPPER_BASE_URL` | `http://localhost:11434/v1` |
-| `COPPER_MODEL` | `qwen3:4b-instruct` |
+| `COPPER_MODEL` | `qwen3.5:9b` |
 | `COPPER_TIMEOUT` | `120` |
 | `COPPER_CONTEXT_WINDOW` | `4096` |
 

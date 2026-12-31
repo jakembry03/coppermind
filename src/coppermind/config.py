@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 DEFAULT_BASE_URL = "http://localhost:11434/v1"
-DEFAULT_MODEL = "qwen3:4b-instruct"
+DEFAULT_MODEL = "qwen3.5:9b"
 DEFAULT_TIMEOUT_SECONDS = 120.0
 # How many tokens the model can see at once. Ollama's OpenAI-compatible endpoint can't
 # change this per request, so set it to match what `ollama ps` reports for the model.

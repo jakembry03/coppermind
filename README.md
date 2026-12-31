@@ -31,7 +31,7 @@ Copper began as a project to learn how agents work by building one. Now that I h
 
 With Ollama, pull the default model before the first run:
 
-    ollama pull qwen3:4b-instruct
+    ollama pull qwen3.5:9b
 
 ### Installation
 
@@ -84,7 +84,7 @@ code changes:
 | Variable | Default | Meaning |
 |---|---|---|
 | `COPPER_BASE_URL` | `http://localhost:11434/v1` | The model server's OpenAI-compatible base URL |
-| `COPPER_MODEL` | `qwen3:4b-instruct` | The model name to request |
+| `COPPER_MODEL` | `qwen3.5:9b` | The model name to request |
 | `COPPER_TIMEOUT` | `120` | Seconds to wait for the model server to respond. In the interactive chat, replies are streamed, so this is the longest gap between pieces |
 | `COPPER_CONTEXT_WINDOW` | `4096` | The model's context size in tokens, as reported by `ollama ps`. It only sets the limit shown in the usage bar and doesn't change the model |
 
