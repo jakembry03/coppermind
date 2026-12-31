@@ -3,6 +3,7 @@ import pytest
 from coppermind import cli, ui
 from coppermind.agent import AgentError
 from coppermind.llm import LLMError
+from coppermind.usage import ZERO, Usage
 
 
 class FakeAgent:
@@ -13,8 +14,11 @@ class FakeAgent:
         self.error = error
         self.sent = []
         self.cleared = False
+        self.last_usage = None
+        self.context_used = None
+        self.session_usage = ZERO
 
-    def send(self, text):
+    def send(self, text, on_progress=None):
         self.sent.append(text)
         if self.error:
             raise self.error
@@ -31,7 +35,7 @@ def feed_input(monkeypatch, lines):
     """
     remaining = iter(lines)
 
-    def fake_read_input():
+    def fake_read_input(usage=""):
         try:
             return next(remaining).strip()
         except StopIteration:
@@ -95,6 +99,24 @@ def test_repl_sends_message_and_prints_reply(monkeypatch, capsys):
 
     assert agent.sent == ["What is the capital of Spain?"]
     assert "The capital of Spain is Madrid." in capsys.readouterr().out
+
+
+def test_repl_shows_token_usage_at_the_prompt(monkeypatch):
+    agent = FakeAgent()
+    agent.last_usage = Usage(1000, 24)
+    agent.context_used = 1024
+    agent.session_usage = Usage(1000, 24)
+    seen = []
+
+    def fake_read_input(usage=""):
+        seen.append(usage)
+        raise EOFError
+
+    monkeypatch.setattr(ui, "read_input", fake_read_input)
+
+    cli.repl(agent, context_window=2048)
+
+    assert seen == ["last 1,000 in · 24 out │ context 1,024/2,048 (50%) │ session 1,024"]
 
 
 def test_repl_ignores_blank_lines(monkeypatch):

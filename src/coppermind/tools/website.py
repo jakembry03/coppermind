@@ -5,11 +5,11 @@ from coppermind.tools.base import Tool, ToolError
 BASE_URL = "https://krushcomics.com/api/v1"
 
 def get_thoughts(kind: str | None = None, id: int | None = None) -> str:
-    """Fetch every thought from the website and return the raw JSON text."""
+    """Fetch all thoughts, one kind of thought, or a single one, as raw JSON text."""
     try:
         if kind in ["posts", "reviews"] and isinstance(id, int):
             resp = httpx.get(
-                f"{BASE_URL}/thoughts/{kind}/{id}",
+                f"{BASE_URL}/thoughts/{kind}/{id}/",
                 headers={"Accept": "application/json"},
                 timeout=10,
             )
@@ -26,7 +26,7 @@ def get_thoughts(kind: str | None = None, id: int | None = None) -> str:
                 timeout=10,
             )
         else:
-            raise ToolError("Invalid arguments.")
+            raise ToolError("kind must be 'posts' or 'reviews', and id must be an integer used with kind.")
         resp.raise_for_status()
     except httpx.HTTPError as e:
         raise ToolError(f"Couldn't fetch thoughts: {e}") from e
@@ -54,8 +54,6 @@ def get_projects(id: int | None = None) -> str:
 
     return resp.text
 
-
-
 def website_tools() -> list[Tool]:
     """The website group."""
     return [
@@ -63,19 +61,21 @@ def website_tools() -> list[Tool]:
             name="get_thoughts",
             description=(
                 "Perform a GET request to Jake's website, krushcomics.com, and retrieve a list "
-                "of all thoughts posted there. Thoughts include Posts and Reviews."
+                "of all thoughts posted there. Thoughts include Posts and Reviews. "
+                "Pass kind to get only posts or only reviews, or kind and id to get a single one."
             ),
             parameters={
                 "type": "object",
                 "properties": {
                     "kind": {
                         "type": "string",
-                        "description": "The kind of thought to retrieve. Can be 'posts' or 'reviews'."
+                        "enum": ["posts", "reviews"],
+                        "description": "Which kind of thought to retrieve. Leave out for all.",
                     },
                     "id": {
                         "type": "integer",
-                        "description": "An integer id that can be passed to retrieve a specific thought."
-                    }
+                        "description": "The id of one post or review. Requires kind.",
+                    },
                 },
                 "required": []
             },

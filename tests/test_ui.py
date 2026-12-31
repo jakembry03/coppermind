@@ -51,3 +51,12 @@ def test_messages_with_brackets_print_as_typed(monkeypatch):
     ui.show_reply("see [bold] and [/path]")
 
     assert "see [bold] and [/path]" in recorder.export_text()
+
+
+def test_progress_shows_tokens_once_some_arrive():
+    progress = ui.Progress()
+    assert progress.__rich__().plain == "Copper is thinking... (0s · ctrl+c to interrupt)"
+
+    progress.update(1250)
+
+    assert "↓ 1,250 tokens" in progress.__rich__().plain

@@ -11,7 +11,7 @@ from importlib.metadata import version
 
 from coppermind import ui
 from coppermind.agent import Agent, AgentError
-from coppermind.config import load_settings
+from coppermind.config import DEFAULT_CONTEXT_WINDOW, load_settings
 from coppermind.llm import LLMError
 from coppermind.tools import build_registry
 
@@ -57,8 +57,8 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("the prompt can't be empty")
         return one_shot(agent, text)
 
-    ui.show_header(version("coppermind"), settings.model, GREETING)
-    return repl(agent)
+    ui.show_banner(settings.model, version("coppermind"), settings.notes_dir, GREETING)
+    return repl(agent, settings.context_window)
 
 
 def one_shot(agent: Agent, text: str) -> int:
@@ -76,11 +76,14 @@ def one_shot(agent: Agent, text: str) -> int:
     return EXIT_OK
 
 
-def repl(agent: Agent) -> int:
+def repl(agent: Agent, context_window: int = DEFAULT_CONTEXT_WINDOW) -> int:
     """Read-eval-print loop: read a line, send it to Copper, print the reply."""
     while True:
         try:
-            text = ui.read_input()
+            usage = ui.usage_line(
+                agent.last_usage, agent.context_used, context_window, agent.session_usage
+            )
+            text = ui.read_input(usage)
         except (EOFError, KeyboardInterrupt):
             return EXIT_OK
 
@@ -97,8 +100,8 @@ def repl(agent: Agent) -> int:
             continue
 
         try:
-            with ui.thinking():
-                reply = agent.send(text)
+            with ui.thinking() as progress:
+                reply = agent.send(text, on_progress=progress.update)
         except (LLMError, AgentError) as error:
             ui.show_error(str(error))
             continue
