@@ -10,14 +10,16 @@ import inspect
 import json
 import logging
 import uuid
+from collections.abc import Callable
 
 from coppermind import llm, transcripts
 from coppermind.config import Settings
 from coppermind.conversation import load_system_prompt
-from coppermind.llm import Message
+from coppermind.llm import ChatReply, Message
 from coppermind.tools import tool_schemas
 from coppermind.tools.base import Tool, ToolError
 from coppermind.tools.core import load_memory
+from coppermind.usage import ZERO, Usage
 
 MAX_ITERATIONS = 10
 
@@ -45,6 +47,8 @@ class Agent:
         # before every message, so facts saved with save_memory show up straight away.
         self.fixed_system_prompt = system_prompt
         self.messages: list[Message] = []
+        # Every token used since Copper started. /clear doesn't reset it.
+        self.session_usage = ZERO
         self.clear()
 
     def current_system_prompt(self) -> str:
@@ -58,22 +62,41 @@ class Agent:
         # A fresh id per conversation, so its lines in the transcript can be grouped.
         self.conversation_id = uuid.uuid4().hex
         self.turn = 0
+        # The latest turn, added up over all its model calls.
+        self.last_usage: Usage | None = None
+        # How much of the context window the conversation fills. This comes from the latest
+        # call alone: each call resends the whole history, so adding calls would count it twice.
+        self.context_used: int | None = None
 
-    def send(self, message: str) -> str:
+    def send(self, message: str, on_progress: Callable[[int], None] | None = None) -> str:
+        """Run one turn and return the reply.
+
+        on_progress is called with the number of tokens the model has written so far this
+        turn, each time that number changes.
+        """
         # Re-read memory so anything saved earlier in the conversation is included.
         self.messages[0] = {"role": "system", "content": self.current_system_prompt()}
         start = len(self.messages)
+        turn_usage = ZERO
+        context_used = None
         try:
             self.messages.append({"role": "user", "content": message})
 
             for _ in range(MAX_ITERATIONS):
-                reply = llm.chat(self.messages, tools=self.schemas, settings=self.settings)
+                reply = self.call_model(turn_usage.completion_tokens, on_progress)
+                if reply.usage is not None:
+                    turn_usage += reply.usage
+                    self.session_usage += reply.usage
+                    context_used = reply.usage.total
                 assistant_message = reply.message
                 self.messages.append(assistant_message)
 
                 calls = assistant_message.get("tool_calls")
                 if not calls:
                     self.turn += 1
+                    # Only set once the turn finishes, because a failed turn is rolled back.
+                    self.last_usage = turn_usage if turn_usage.total else None
+                    self.context_used = context_used
                     self.save_transcript()
                     return assistant_message.get("content") or ""
 
@@ -89,6 +112,28 @@ class Agent:
         except BaseException:
             del self.messages[start:]
             raise
+
+    def call_model(
+        self, tokens_so_far: int, on_progress: Callable[[int], None] | None
+    ) -> ChatReply:
+        """Call the model once, streaming the reply only if someone is watching progress."""
+        if on_progress is None:
+            return llm.chat(self.messages, tools=self.schemas, settings=self.settings)
+
+        count = tokens_so_far
+
+        def on_token():
+            nonlocal count
+            count += 1
+            on_progress(count)
+
+        reply = llm.chat(
+            self.messages, tools=self.schemas, settings=self.settings, on_token=on_token
+        )
+        if reply.usage is not None:
+            # Streamed pieces are only roughly one token each, so correct to the exact count.
+            on_progress(tokens_so_far + reply.usage.completion_tokens)
+        return reply
 
     def save_transcript(self):
         """Write the finished turn to the training-data log.

@@ -9,6 +9,7 @@ from coppermind.agent import Agent
 from coppermind.llm import ChatReply
 from coppermind.tools.base import Tool
 from coppermind.tools.core import load_memory, save_memory
+from coppermind.usage import Usage
 
 
 def make_tool(function, name="boom"):
@@ -233,3 +234,52 @@ def test_a_transcript_write_failure_still_returns_the_reply(monkeypatch, caplog)
     with caplog.at_level(logging.WARNING):
         assert agent.send("hello") == "ok"
     assert "disk full" in caplog.text
+
+
+def test_usage_adds_up_over_a_turn_but_context_is_the_latest_call(monkeypatch):
+    replies = iter([
+        ChatReply({"role": "assistant", "tool_calls": [tool_call(text="hi")]}, Usage(100, 10)),
+        ChatReply({"role": "assistant", "content": "done"}, Usage(120, 5)),
+    ])
+
+    def fake_chat(messages, tools=None, settings=None, on_token=None):
+        on_token()
+        return next(replies)
+
+    monkeypatch.setattr(agent_module.llm, "chat", fake_chat)
+    agent = Agent(registry={"boom": make_tool(lambda text: text)}, system_prompt="sys")
+    progress = []
+
+    agent.send("go", on_progress=progress.append)
+
+    assert agent.last_usage == Usage(220, 15)
+    assert agent.context_used == 125
+    # Each call counts up live, then is corrected to the server's exact number.
+    assert progress == [1, 10, 11, 15]
+
+    agent.clear()
+
+    assert agent.last_usage is None
+    assert agent.context_used is None
+    assert agent.session_usage == Usage(220, 15)
+
+
+def test_a_failed_turn_counts_toward_the_session_only(monkeypatch):
+    replies = iter([
+        ChatReply({"role": "assistant", "tool_calls": [tool_call(text="hi")]}, Usage(100, 10)),
+    ])
+
+    def fake_chat(*args, **kwargs):
+        for reply in replies:
+            return reply
+        raise agent_module.llm.LLMError("server down")
+
+    monkeypatch.setattr(agent_module.llm, "chat", fake_chat)
+    agent = Agent(registry={"boom": make_tool(lambda text: text)}, system_prompt="sys")
+
+    with pytest.raises(agent_module.llm.LLMError):
+        agent.send("go")
+
+    assert agent.last_usage is None
+    assert agent.context_used is None
+    assert agent.session_usage == Usage(100, 10)
